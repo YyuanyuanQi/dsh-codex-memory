@@ -12,7 +12,11 @@ async function fixture(t){
  const header={id:'fork',version:4,createdAt:1,isSeeded:false,delegationDepth:0,parentSession:'parent',cwd:'/synthetic'}
  const path=join(logs,'project','fork','session.v4.jsonl');await fs.writeFile(path,'synthetic, not decoded by catalog');await fs.utimes(path,100,100)
  let records=[{header,live:false,persisted:true}]
- const ctx={sessions:{get(){return undefined}},workspaceRegistry:{archivedSessionIds:new Set(['fork'])},sessionQuery:{listSessions:async()=>records},sessionPersistence:{locate(h){return {kind:'jsonl',path:join(logs,'project',h.id,'session.v4.jsonl')}},list:async()=>records.map(x=>({header:x.header,revision:'opaque:without-a-timestamp'})),stat:async()=>({header,revision:'opaque:without-a-timestamp'})}}
+ // Cordis throws when an undeclared service is read as a property, so the fixture only
+ // exposes injected services and reaches optional ones through ctx.get.
+ const services={sessions:{get(){return undefined}},workspaceRegistry:{archivedSessionIds:new Set(['fork'])},sessionQuery:{listSessions:async()=>records},sessionPersistence:{locate(h){return {kind:'jsonl',path:join(logs,'project',h.id,'session.v4.jsonl')}},list:async()=>records.map(x=>({header:x.header,revision:'opaque:without-a-timestamp'})),stat:async()=>({header,revision:'opaque:without-a-timestamp'})}}
+ const injected=new Set(['sessions','sessionQuery','sessionPersistence'])
+ const ctx=new Proxy({},{get(_target,property){if(property==='get')return name=>services[name];if(injected.has(property))return services[property];throw new Error(`cannot get property "${String(property)}" without inject`)}})
  return {root,logs,db,header,path,ctx,setRecords:r=>{records=r}}
 }
 test('catalog preserves fork/archived identity, native mtime and immutable snapshot validation',async t=>{
@@ -36,4 +40,10 @@ test('newest future generation and duplicate identities never fall back to old v
  await syncSourceCatalog(ctx,db,{parseFilename});assert.equal(db.getSource('fork').read_status,'unsupported')
  await fs.mkdir(join(logs,'second-project','fork'),{recursive:true});await fs.writeFile(join(logs,'second-project','fork','session.v4.jsonl'),'duplicate')
  assert.equal((await syncSourceCatalog(ctx,db,{parseFilename})).certain,false);assert.equal(db.getSource('fork').read_status,'conflict')
+})
+test('worker session directories never make the inventory incomplete',async t=>{
+ const {db,ctx,logs}=await fixture(t)
+ await fs.mkdir(join(logs,'project','memory-stage1-worker'),{recursive:true})
+ await fs.writeFile(join(logs,'project','memory-stage1-worker','session.v4.jsonl'),'worker session')
+ assert.equal((await syncSourceCatalog(ctx,db,{parseFilename})).certain,true)
 })

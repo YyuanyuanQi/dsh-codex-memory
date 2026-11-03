@@ -33,7 +33,9 @@ async function inventory(root,known){
    if(session.isSymbolicLink()){complete=false;continue}
    if(!session.isDirectory())continue
    const id=known.get(session.name)
-   if(!id){complete=false;continue}
+   // Worker sessions this pipeline creates are persisted but absent from the host's logical
+   // corpus, so they must not make the inventory look incomplete.
+   if(!id){if(session.name.startsWith('memory-'))continue;complete=false;continue}
    const paths=directories.get(id)??[];paths.push(join(root,project.name,session.name));directories.set(id,paths)
   }
  }
@@ -72,7 +74,8 @@ export async function syncSourceCatalog(ctx,store,{parseFilename,signal,warn}={}
  try{
   const records=await ctx.sessionQuery.listSessions(signal)
   const persisted=new Map((await ctx.sessionPersistence?.list?.({signal})??[]).map(x=>[x.header.id,x]))
-  const archived=new Set(ctx.workspaceRegistry?.archivedSessionIds??[]),known=new Map(),headers=new Map()
+  // Optional service: `ctx.<name>` throws for an undeclared service, so read it through ctx.get.
+  const archived=new Set(ctx.get?.('workspaceRegistry')?.archivedSessionIds??[]),known=new Map(),headers=new Map()
   for(const old of store.listSources())headers.set(old.session_id,old.header??{id:old.session_id})
   for(const record of records)headers.set(record.header.id,record.header)
   let root
