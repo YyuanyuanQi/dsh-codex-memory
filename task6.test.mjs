@@ -8,6 +8,6 @@ test('package ships every runtime module and declares host SDK dependencies',()=
   const text=readFileSync(new URL(file,import.meta.url),'utf8')
   for(const match of text.matchAll(/from ['"]\.\/([^'"]+\.js)['"]/g))assert.ok(pkg.files.includes(match[1]),`${file} imports unshipped ${match[1]}`)
  }
- for(const name of ['dsh-llm','dsh-session-format','dsh-session-format-v3-to-v4'])assert.equal((pkg.peerDependencies??{})['@deepseek-ai/'+name],'0.2.1-rc.3')
+ for(const name of ['dsh-llm','dsh-session-format','dsh-session-format-v3-to-v4'])assert.equal((pkg.peerDependencies??{})['@deepseek-ai/'+name],'^0.2.1-rc.3')
  assert.equal(pkg.engines.node,'>=24.21.0');assert.equal(pkg.scripts.test,'node selftest.mjs')
 })

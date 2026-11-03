@@ -2,7 +2,7 @@
 
 Codex V2 记忆流水线的 DSH 适配实现，参考版本固定为 [c260087efe8cc6dcc0526e7018ae9e0e3fc134e3](https://github.com/openai/codex/tree/c260087efe8cc6dcc0526e7018ae9e0e3fc134e3)。只实现 V2，不提供 V1 或双写。
 
-要求 **DSH 0.2.1-rc.3、Node 24.21+ 和系统 Git**。当前实现待整体 Code Review；未验证安装后 GUI 或真实模型端到端运行，不承诺所有输入上的逐字节等价。
+要求 **DSH 0.2.1-rc.3 及以上的 0.2.x（已在 0.2.1-rc.5 上验证）、Node 24.21+ 和系统 Git**。当前实现待整体 Code Review；未验证安装后 GUI 或真实模型端到端运行，不承诺所有输入上的逐字节等价。
 
 ## 流水线
 
