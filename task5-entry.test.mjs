@@ -1,34 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {registerHooks,createRequire} from 'node:module'
-import {pathToFileURL} from 'node:url'
 import {Readable} from 'node:stream'
 import {mkdtempSync,rmSync,mkdirSync,writeFileSync,existsSync} from 'node:fs'
 import {join,resolve,dirname,basename} from 'node:path'
 import {tmpdir} from 'node:os'
-const target=!!process.versions.electron
-let plugin,native,schema,cosmo,core
-if(target){
- const root='/Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh',require=createRequire(root+'/package.json')
- registerHooks({resolve(specifier,context,next){try{return next(specifier,context)}catch(error){if(!specifier.startsWith('@deepseek-ai/'))throw error;return {url:pathToFileURL(require.resolve(specifier)).href,shortCircuit:true}}}})
- plugin=await import('./index.js');native=require('@deepseek-ai/dsh-llm');schema=require('@deepseek-ai/dsh-tools');cosmo=require('@deepseek-ai/cosmokit');core=require('@deepseek-ai/cordis')
-}
-async function fixture(t){
+const target=true
+const plugin=await import('./index.js'),native=await import('@deepseek-ai/dsh-llm'),schema=await import('@deepseek-ai/dsh-tools'),cosmo=await import('@deepseek-ai/cosmokit'),core=await import('@deepseek-ai/cordis')
+async function fixture(t,extra={}){
  const home=mkdtempSync(join(tmpdir(),'dsh-memory-entry-')),previous=process.env.DSH_HOME
  process.env.DSH_HOME=home
  const effects=[],handlers=new Map(),tools=new Map(),sections=[],logs=[];let route,streamCalls=0
  const config=core.resolveConfig(plugin,{})
  const ctx={logger:{warn:(...x)=>logs.push(x),info:(...x)=>logs.push(x)},fiber:{entry:{}},agents:{},sessions:{get:()=>undefined},
-  sessionPersistence:{locate:h=>({kind:'jsonl',path:join(home,'logs','project',h.id,'session.v4.jsonl')}),list:async()=>[]},
+  sessionPersistence:{list:async()=>[]},
   sessionQuery:{listSessions:async()=>[],observeSession:async id=>({header:{id},cursor:0,[Symbol.dispose](){}})},
   on(event,handler){const list=handlers.get(event)??[];list.push(handler);handlers.set(event,list)},
   effect(create){const dispose=create();if(dispose)effects.push(dispose);return dispose},
-  inject(names,callback){callback(ctx)},
+  inject(names,callback){if(names.includes('dshGo')&&ctx.dshGo===undefined)return;callback(ctx)},
   systemPrompt:{section(value){sections.push(value)}},
   tools:{register(tool){try{schema.assertSupportedJsonSchema(tool.parameters);schema.assertSupportedJsonSchema(tool.output.schema)}catch(error){logs.push({tool:tool.name,violations:error.violations,message:error.message});throw error};assert.equal(tools.has(tool.name),false);tools.set(tool.name,tool);return()=>tools.delete(tool.name)}},
   webServer:{register(value){route=value.handler;return()=>{route=undefined}}},
   llm:{async resolveModelInfo(){return {context:{contextWindow:100000},reasoning:{efforts:[{id:'off'},{id:'low'},{id:'high'}],defaultEffort:'low'}}},async prepareCall(selection,signal,configure){const info=await this.resolveModelInfo();const result={...selection,...configure({},info)};if(result.reasoningEffort&&!info.reasoning.efforts.some(x=>x.id===result.reasoningEffort))throw new native.LlmError('unsupported','UNSUPPORTED_REASONING_EFFORT');return {config:result,stream(){streamCalls++;throw new Error('real model dispatch forbidden in entry tests')}}}},
   get(name){if(name==='configEditor')return {async edit(entry,update){const next=core.resolveConfig(plugin,update());for(const key of Object.keys(next))cosmo.updateVolatile(config[key],next[key]);for(const fn of handlers.get('loader/volatile-update')??[])fn()}}},
+  ...extra,
  }
  plugin.apply(ctx,config)
  t.after(async()=>{for(const dispose of effects.reverse())await dispose();if(previous===undefined)delete process.env.DSH_HOME;else process.env.DSH_HOME=previous;assert.equal(dirname(resolve(home)),resolve(tmpdir()));assert.ok(basename(home).startsWith('dsh-memory-entry-'));rmSync(resolve(home),{recursive:true})})
@@ -154,4 +148,40 @@ test('shutdown drains a pending editor and rejects a late configuration callback
  const request=f.call('/config',{values:{generateMemories:false}});await started
  let stopped=false;const stopping=f.effects[0]().then(()=>{stopped=true});await Promise.resolve();assert.equal(stopped,false)
  release();assert.equal((await request).error,'disposed');await stopping;assert.equal(f.config.generateMemories.get(),undefined)
+})
+test('dshGo native settings and status panel use the live configuration',{skip:!target},async t=>{
+ const registrations={settings:null,panels:new Map(),handlers:new Map(),refresh:[]}
+ const dshGo={
+  settings(def){registrations.settings=def;return()=>{}},
+  panel(id,def){registrations.panels.set(id,def);return()=>{}},
+  on(id,fn){registrations.handlers.set(id,fn);return()=>{}},
+  refresh(id){registrations.refresh.push(id)},
+ }
+ const f=await fixture(t,{dshGo})
+ assert.ok(registrations.settings)
+ assert.ok(registrations.panels.has('status'))
+ assert.ok(registrations.handlers.has('memory_generate'))
+ assert.ok(registrations.handlers.has('memory_use'))
+ assert.ok(registrations.handlers.has('memory_tools'))
+ assert.ok(registrations.handlers.has('stage2_effort'))
+ let settingsState
+ registrations.settings.data({},value=>{settingsState=value})
+ assert.equal(settingsState.memory_generate.checked,true)
+ assert.equal(settingsState.memory_use.checked,true)
+ assert.equal(settingsState.memory_tools.checked,false)
+ assert.equal(settingsState.stage2_effort.value,'codex')
+ const result=await registrations.handlers.get('memory_generate')({}, {value:false,locale:'zh'})
+ assert.equal(result.toast,'已关闭')
+ assert.equal(f.config.generateMemories.get(),false)
+ const effort=await registrations.handlers.get('stage2_effort')({}, {value:'inherit-parent',locale:'zh'})
+ assert.equal(effort.toast,'整合强度已保存')
+ assert.equal(f.config.stage2ReasoningEffort.get(),'inherit-parent')
+ assert.deepEqual(registrations.refresh,['settings.items','settings.items'])
+ let panelData
+ registrations.panels.get('status').data({},value=>{panelData=value},{locale:'zh'})
+ assert.equal(panelData.summary,'缺失或无效')
+ assert.equal(panelData.sources,'0')
+ const view=registrations.panels.get('status').view({}, {locale:'en'})
+ assert.equal(view.type,'stack')
+ assert.equal(view.children[0].items[0][0],'Summary')
 })

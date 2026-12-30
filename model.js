@@ -61,7 +61,11 @@ export function buildCompactedHistory(history,summary,runtime){
 }
 export function createMemoryDriver(llm,runtime){
  const check=hooks=>{hooks.signal?.throwIfAborted();hooks.assertOwnership?.()}
- class RequestFailure extends runtime.LlmError {}
+ class RequestFailure extends runtime.LlmError {
+  // DSH 0.3 documents LlmError.fromFailure for arbitrary provider codes; the
+  // constructor only accepts built-in codes at its typed surface.
+  static fromFailure(failure){return Object.setPrototypeOf(runtime.LlmError.fromFailure(failure),RequestFailure.prototype)}
+ }
  const isOverflow=cause=>cause instanceof RequestFailure&&cause.code===runtime.CONTEXT_WINDOW_EXCEEDED_CODE
  async function bind(config,signal){
   let info
@@ -92,7 +96,7 @@ export function createMemoryDriver(llm,runtime){
     if(['error','aborted'].includes(assembler.finish.kind)){
      const facts=assembler.finish.failure
      if(!facts)throw error('MEMORY_INVALID_FINISH')
-     throw new RequestFailure(facts.message,facts.code,facts)
+    throw RequestFailure.fromFailure(facts)
     }
     if(!['stop','tool-calls'].includes(assembler.finish.kind))throw error('MEMORY_INCOMPLETE_RESPONSE',assembler.finish)
     return {message:assembler.message({provider:plan.config.provider,model:plan.config.model,...assembler.replayState===undefined?{}:{replayState:assembler.replayState}}),usage:assembler.usage}

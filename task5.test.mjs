@@ -7,7 +7,11 @@ import {createRequire,syncBuiltinESMExports} from 'node:module'
 import {createMemoryPipeline} from './pipeline.js'
 import {normalizeOptions} from './config.js'
 import {parseMemoryCitation} from './citations.js'
-const native=process.versions.electron?createRequire(import.meta.url)('/Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-llm'):null
+import * as sessionFormatV4 from '@deepseek-ai/dsh-session-format-v3-to-v4'
+import * as sessionFormat from '@deepseek-ai/dsh-session-format'
+const native=process.versions.electron?createRequire(import.meta.url)('/Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-llm'):await import('@deepseek-ai/dsh-llm')
+const releasedV4SessionFormatCodec=sessionFormatV4.releasedV4SessionFormatCodec
+const parseSessionFormatLogFilename=sessionFormat.parseSessionFormatLogFilename
 const valid="v1\n\n## User Profile\nprofile\n\n## User preferences\npreferences\n\n## General Tips\ntips\n\n## What's in Memory\n- supported\n"
 test('only genuine outer citation bodies count and ranges are strict u32',()=>{
  assert.equal(parseMemoryCitation(['<rollout_ids>session-one</rollout_ids>']),null)
@@ -93,16 +97,15 @@ test('PTC external execution marks captured policy and interrupted citations sta
  assert.equal(pipeline.store.db.prepare('SELECT usage_count FROM stage1_outputs').get().usage_count,1)
 })
 test('stage2 refresh excludes a source removed while stage1 was sampling',{skip:!native},async t=>{
- const require=createRequire(import.meta.url),sdk='/Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/'
- const codec=require(sdk+'dsh-session-format-v3-to-v4').releasedV4SessionFormatCodec,parseFilename=require(sdk+'dsh-session-format').parseSessionFormatLogFilename
+ const codec=releasedV4SessionFormatCodec,parseFilename=parseSessionFormatLogFilename
  const extract=[{type:'block-end',index:0,block:{type:'tool-call',id:'output',name:'memory_stage1_write_output',arguments:JSON.stringify({rollout_summary:'new synthetic',rollout_slug:'review'})}},{type:'finish',reason:{kind:'tool-calls'}}]
  const llm=model([extract,summaryCall,final]),{pipeline,home,ctx,session}=fixture(t,{llm,codec,parseFilename})
  const time=Date.now()-7*3600000,header={version:4,id:'deleted-review',createdAt:time-1000,isSeeded:false,delegationDepth:0}
  const directory=join(home,'logs','project',header.id),path=join(directory,'session.v4.jsonl');mkdirSync(directory,{recursive:true})
  const event={seq:0,time,type:'user/message',data:native.createUserMessage({source:{kind:'user'},content:[{type:'text',text:'synthetic'}]})}
  writeFileSync(path,JSON.stringify(codec.encodeHeader(header,0))+'\n'+JSON.stringify(codec.encodeEvent(event))+'\n');utimesSync(path,new Date(time),new Date(time))
- const persisted={header,revision:'review-revision'};let deleted=false
- ctx.sessionPersistence={locate:h=>({kind:'jsonl',path:join(home,'logs','project',h.id,'session.v4.jsonl')}),list:async()=>deleted?[]:[persisted],stat:async id=>!deleted&&id===header.id?persisted:undefined}
+ const persisted={header,revision:'review-revision',location:{kind:'jsonl',path}};let deleted=false
+ ctx.sessionPersistence={list:async()=>deleted?[]:[persisted],stat:async id=>!deleted&&id===header.id?persisted:undefined}
  ctx.sessionQuery.listSessions=async()=>[{header:session.header,live:true,persisted:false},...(deleted?[]:[{header,live:false,persisted:true}])]
  pipeline.store.run('INSERT INTO stage1_outputs(thread_id,source_updated_at,rollout_summary,generated_at) VALUES(?,?,?,?)',header.id,Math.floor(time/1000)-3600,'old synthetic',Math.floor(time/1000)-3600)
  const prepare=llm.prepareCall.bind(llm)
@@ -112,16 +115,15 @@ test('stage2 refresh excludes a source removed while stage1 was sampling',{skip:
  assert.equal(pipeline.store.db.prepare('SELECT selected_for_phase2 FROM stage1_outputs WHERE thread_id=?').get(header.id).selected_for_phase2,0)
 })
 test('v4 extraction and consolidation preserve original log bytes',{skip:!native},async t=>{
- const require=createRequire(import.meta.url),root='/Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/'
- const codec=require(root+'dsh-session-format-v3-to-v4').releasedV4SessionFormatCodec,parseFilename=require(root+'dsh-session-format').parseSessionFormatLogFilename
+ const codec=releasedV4SessionFormatCodec,parseFilename=parseSessionFormatLogFilename
  const extract=[{type:'block-end',index:0,block:{type:'tool-call',id:'synthetic-output',name:'memory_stage1_write_output',arguments:JSON.stringify({rollout_summary:'synthetic retained evidence',rollout_slug:'synthetic'})}},{type:'finish',reason:{kind:'tool-calls'}}]
  const llm=model([extract,summaryCall,final]),{pipeline,home,ctx,session,messages}=fixture(t,{llm,codec,parseFilename})
  const time=Date.now()-7*3600000,header={version:4,id:'old-source',createdAt:time-1000,isSeeded:false,delegationDepth:0,cwd:'/synthetic'}
  const event={seq:0,time,type:'user/message',data:native.createUserMessage({source:{kind:'user'},content:[{type:'text',text:'synthetic original evidence'}]})}
  const path=join(home,'logs','project',header.id,'session.v4.jsonl');mkdirSync(dirname(path),{recursive:true})
  const bytes=JSON.stringify(codec.encodeHeader(header,0))+'\n'+JSON.stringify(codec.encodeEvent(event))+'\n';writeFileSync(path,bytes);utimesSync(path,new Date(time),new Date(time))
- const persisted={header,revision:'opaque-version',sizeBytes:Buffer.byteLength(bytes)}
- ctx.sessionPersistence={locate:h=>({kind:'jsonl',path:join(home,'logs','project',h.id,'session.v4.jsonl')}),list:async()=>[persisted],stat:async id=>id===header.id?persisted:undefined}
+ const persisted={header,revision:'opaque-version',sizeBytes:Buffer.byteLength(bytes),location:{kind:'jsonl',path}}
+ ctx.sessionPersistence={list:async()=>[persisted],stat:async id=>id===header.id?persisted:undefined}
  ctx.sessionQuery.listSessions=async()=>[{header:session.header,live:true,persisted:false},{header,live:false,persisted:true}]
  await pipeline.run({sessionId:'current',route:{provider:'synthetic',model:'synthetic'}})
  assert.equal(llm.requests.length,3,JSON.stringify(messages));assert.match(llm.requests[0].messages.map(x=>x.content[0].text).join(''),/synthetic original evidence/)
@@ -130,16 +132,15 @@ test('v4 extraction and consolidation preserve original log bytes',{skip:!native
 })
 
 test('nonempty whitespace extraction replaces the old output without deleting it',{skip:!native},async t=>{
- const require=createRequire(import.meta.url),root='/Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/'
- const codec=require(root+'dsh-session-format-v3-to-v4').releasedV4SessionFormatCodec,parseFilename=require(root+'dsh-session-format').parseSessionFormatLogFilename
+ const codec=releasedV4SessionFormatCodec,parseFilename=parseSessionFormatLogFilename
  const extract=[{type:'block-end',index:0,block:{type:'tool-call',id:'synthetic-output',name:'memory_stage1_write_output',arguments:JSON.stringify({rollout_summary:' \n',rollout_slug:'synthetic'})}},{type:'finish',reason:{kind:'tool-calls'}}]
  const llm=model([extract,summaryCall,final]),{pipeline,home,ctx,session,messages}=fixture(t,{llm,codec,parseFilename})
  const time=Date.now()-7*3600000,header={version:4,id:'old-source',createdAt:time-1000,isSeeded:false,delegationDepth:0,cwd:'/synthetic'}
  const event={seq:0,time,type:'user/message',data:native.createUserMessage({source:{kind:'user'},content:[{type:'text',text:'synthetic original evidence'}]})}
  const path=join(home,'logs','project',header.id,'session.v4.jsonl');mkdirSync(dirname(path),{recursive:true})
  const bytes=JSON.stringify(codec.encodeHeader(header,0))+'\n'+JSON.stringify(codec.encodeEvent(event))+'\n';writeFileSync(path,bytes);utimesSync(path,new Date(time),new Date(time))
- const persisted={header,revision:'opaque-version',sizeBytes:Buffer.byteLength(bytes)}
- ctx.sessionPersistence={locate:h=>({kind:'jsonl',path:join(home,'logs','project',h.id,'session.v4.jsonl')}),list:async()=>[persisted],stat:async id=>id===header.id?persisted:undefined}
+ const persisted={header,revision:'opaque-version',sizeBytes:Buffer.byteLength(bytes),location:{kind:'jsonl',path}}
+ ctx.sessionPersistence={list:async()=>[persisted],stat:async id=>id===header.id?persisted:undefined}
  ctx.sessionQuery.listSessions=async()=>[{header:session.header,live:true,persisted:false},{header,live:false,persisted:true}]
  pipeline.store.run('INSERT INTO stage1_outputs(thread_id,source_updated_at,rollout_summary,generated_at) VALUES(?,?,?,?)',header.id,Math.floor(time/1000)-1,'previous synthetic memory',Math.floor(Date.now()/1000))
  await pipeline.run({sessionId:'current',route:{provider:'synthetic',model:'synthetic'}})

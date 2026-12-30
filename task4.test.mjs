@@ -4,7 +4,7 @@ import {createRequire} from 'node:module'
 import {createHash} from 'node:crypto'
 import {normalizeOptions,stageRoute,configOrigins} from './config.js'
 import {createMemoryDriver,estimateHistoryTokens,dropOldestItem,buildCompactedHistory,COMPACT_PROMPT,COMPACT_PREFIX} from './model.js'
-const native=process.versions.electron?createRequire(import.meta.url)('/Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-llm'):null
+const native=process.versions.electron?createRequire(import.meta.url)('/Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-llm'):await import('@deepseek-ai/dsh-llm')
 const options=normalizeOptions({stage2ReasoningEffort:'high'})
 function mock(replies){
  const requests=[];let preparations=0

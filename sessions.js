@@ -34,7 +34,9 @@ function contentOf(content,role,fileHandleText) {
    if(typeof url!=='string')throw failure('unsupported',new TypeError('audio reference shape unsupported'))
    return [{type:'input_audio',audio_url:url}]
   }
-  if(block.type==='reasoning'||block.type==='tool-call')return []
+  // DSH 0.3 adds tool-addition/tool-removal history blocks. Like reasoning and
+  // tool-call blocks they are transport metadata, not rollout evidence.
+  if(['reasoning','tool-call','tool-addition','tool-removal'].includes(block.type))return []
   throw failure('unsupported',new TypeError('content block type unsupported'))
  })
 }

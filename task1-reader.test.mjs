@@ -5,6 +5,8 @@ import { join, resolve, dirname, basename } from 'node:path'
 import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { zstdCompressSync } from 'node:zlib'
+import * as sessionFormatV4 from '@deepseek-ai/dsh-session-format-v3-to-v4'
+import * as llm from '@deepseek-ai/dsh-llm'
 import { readEvidenceSnapshot, normalizeSessionEvents } from './sessions.js'
 const validateVersion=async()=>true
 import { readRecentRolloutItems, MAX_RECORD_BYTES, MAX_ROLLOUT_BYTES, serializeRolloutItem, serializeTieredInput } from './rollout-input.js'
@@ -81,10 +83,9 @@ test('exact leases retain fork identity, provenance, release and stale/read fail
  const canceled=await readEvidenceSnapshot(snapshot,{sessionQuery,validateVersion,tempRoot:directory,signal:controller.signal})
  assert.equal(canceled.status,'read_failed');assert.equal(reads,2);assert.deepEqual(await readdir(directory),[])
 }))
-test('exact public rc3 v4 codec, multi-frame source immutability and cleanup',{skip:!process.versions.electron},()=>temporary(async directory=>{
- const require=createRequire(import.meta.url),root='/Applications/DeepSeek Harness.app/Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/'
- const codec=require(root+'dsh-session-format-v3-to-v4').releasedV4SessionFormatCodec
- const {assembleAssistantStream,fileHandleText}=require(root+'dsh-llm')
+test('current public v4 codec, multi-frame source immutability and cleanup',()=>temporary(async directory=>{
+ const codec=sessionFormatV4.releasedV4SessionFormatCodec
+ const {assembleAssistantStream,fileHandleText}=llm
  const events=[{type:'user/message',seq:0,time:1,data:{id:'u',role:'user',source:{kind:'user'},content:[{type:'text',text:'合成 user'}]}},{type:'assistant/message',seq:1,time:2,data:{turn:0,step:0,interrupted:true,message:{id:'a',role:'assistant',source:{kind:'model',provider:'synthetic',model:'synthetic'},content:[{type:'text',text:'合成 final 🐈'}]},stream:[]}}]
  events[0].data.content.push({type:'file',attachment:{attachmentId:'sha256:'+'a'.repeat(64),name:'synthetic.xlsx',bytes:42,mediaType:'application/octet-stream'}})
  const raw=Buffer.concat([zstdCompressSync(Buffer.from(JSON.stringify(codec.encodeHeader(header,0))+'\n')),zstdCompressSync(Buffer.from(events.map(e=>JSON.stringify(codec.encodeEvent(e))+'\n').join('')))])

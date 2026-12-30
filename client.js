@@ -18,7 +18,7 @@ window.__ModuleLoader__.load({id:'dsh-codex-memory',factory:require=>{
    request('/capabilities?provider='+encodeURIComponent(provider)+'&model='+encodeURIComponent(model),undefined,controller.signal).then(body=>{if(!controller.signal.aborted)setCaps(body)}).catch(e=>{if(!controller.signal.aborted)setError(e.message)})
    return ()=>controller.abort()
   },[provider,model])
-  const efforts=(caps?.reasoning?.efforts??[]).map(option=>({value:option.id,label:option.label??option.id}))
+  const efforts=(caps?.reasoning?.efforts??[]).map(option=>({value:option.id,label:option.label??option.name??option.id}))
   const current=values[prefix+'ReasoningEffort']??'codex',resolved=current==='codex'?stage===1?'low':'medium':current
   const unsupported=caps&&current!=='provider-default'&&current!=='inherit-parent'&&current!==''&&!efforts.some(x=>x.value===resolved)
   const special=[{value:'codex',label:t('codex')+` (${stage===1?'Low':'Medium'})`},{value:'inherit-parent',label:t('parent')},{value:'provider-default',label:t('providerDefault')}]
@@ -77,9 +77,9 @@ window.__ModuleLoader__.load({id:'dsh-codex-memory',factory:require=>{
    h('h4',null,t('sources')),h('div',{style:{overflowX:'auto'}},h('table',null,h('tbody',null,...rows))),
    h('div',null,cursor>0?h('button',{type:'button',onClick:()=>refresh(Math.max(0,cursor-200)).catch(fail)},t('previous')):null,next!==null?h('button',{type:'button',onClick:()=>refresh(Number(next)).catch(fail)},t('next')):null))
  }
- return {inject:['slots','locale','remote','remote.session'],apply(ctx){
+ return {inject:['slots','locale','remote','remote.models'],apply(ctx){
   const t=ctx.locale.bind(NS)
   ctx.effect(()=>ctx.locale.register(NS,{zh,en}),'memory: dictionaries')
-  ctx.slots.inject('settings.section',function*(){yield ctx.slots.register({name:'settings.section',id:'codex-memory',order:35,label:()=>t('nav'),locale:NS,inject:()=>({t,loadCatalog:()=>ctx.remote.session.modelCatalog()})},Section)})
+  ctx.slots.inject('settings.section',function*(){yield ctx.slots.register({name:'settings.section',id:'codex-memory',order:35,label:()=>t('nav'),locale:NS,inject:()=>({t,loadCatalog:()=>ctx.remote.models.catalog()})},Section)})
  }}
 }})

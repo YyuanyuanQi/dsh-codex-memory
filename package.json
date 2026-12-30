@@ -1,6 +1,6 @@
 {
   "name": "dsh-codex-memory",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "description": "Codex's V2 memory pipeline for DeepSeek Harness: two-stage extraction, SQLite job table with lease and retry, git baseline diff gating, citation feedback.",
   "license": "Apache-2.0",
   "publishConfig": {
@@ -17,7 +17,8 @@
     "memory"
   ],
   "engines": {
-    "node": ">=24.21.0"
+    "node": ">=24.22.3",
+    "dsh": "^0.3.0-rc.2"
   },
   "type": "module",
   "exports": {
@@ -56,12 +57,12 @@
     "verify:prompts": "node verify-prompts.mjs"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-llm": "^0.2.1-rc.3",
-    "@deepseek-ai/dsh-session-format": "^0.2.1-rc.3",
-    "@deepseek-ai/dsh-session-format-v3-to-v4": "^0.2.1-rc.3"
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-session-format": "^0.3.0-rc.2",
+    "@deepseek-ai/dsh-session-format-v3-to-v4": "^0.3.0-rc.2"
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "^3.18.5"
+    "@deepseek-ai/schemastery": "^3.20.1"
   },
   "dsh": {
     "bundle": {
@@ -73,7 +74,133 @@
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-settings",
         "@deepseek-ai/dsh-client-ui-plugin-manager",
-        "@deepseek-ai/dsh-api-session-controller"
+        "@deepseek-ai/dsh-api-remotes"
+      ]
+    }
+  },
+  "dshGo": {
+    "v": 1,
+    "title": {
+      "zh": "跨会话记忆",
+      "en": "Session memory"
+    },
+    "icon": "archive",
+    "contributes": {
+      "panels": [
+        {
+          "id": "status",
+          "title": {
+            "zh": "记忆状态",
+            "en": "Memory status"
+          },
+          "icon": "archive",
+          "placement": [
+            "session.tab",
+            "features"
+          ]
+        }
+      ],
+      "settings.items": [
+        {
+          "id": "memory_generate",
+          "group": "plugins",
+          "kind": "toggle",
+          "label": {
+            "zh": "生成记忆",
+            "en": "Generate memory"
+          },
+          "subtitle": {
+            "zh": "仅影响新会话",
+            "en": "New sessions only"
+          },
+          "defaultValue": true
+        },
+        {
+          "id": "memory_use",
+          "group": "plugins",
+          "kind": "toggle",
+          "label": {
+            "zh": "使用记忆",
+            "en": "Use memory"
+          },
+          "subtitle": {
+            "zh": "向会话注入记忆摘要",
+            "en": "Inject the memory summary"
+          },
+          "defaultValue": true
+        },
+        {
+          "id": "memory_tools",
+          "group": "plugins",
+          "kind": "toggle",
+          "label": {
+            "zh": "记忆工具",
+            "en": "Memory tools"
+          },
+          "subtitle": {
+            "zh": "向普通会话开放专用工具",
+            "en": "Expose dedicated tools"
+          },
+          "defaultValue": false
+        },
+        {
+          "id": "stage2_effort",
+          "group": "plugins",
+          "kind": "select",
+          "label": {
+            "zh": "整合强度",
+            "en": "Stage 2 effort"
+          },
+          "subtitle": {
+            "zh": "Codex 默认 Medium",
+            "en": "Codex uses Medium"
+          },
+          "defaultValue": "codex",
+          "options": [
+            {
+              "value": "codex",
+              "label": {
+                "zh": "Codex 默认（Medium）",
+                "en": "Codex default (Medium)"
+              }
+            },
+            {
+              "value": "inherit-parent",
+              "label": {
+                "zh": "跟随当前会话",
+                "en": "Inherit session"
+              }
+            },
+            {
+              "value": "provider-default",
+              "label": {
+                "zh": "Provider 默认",
+                "en": "Provider default"
+              }
+            },
+            {
+              "value": "low",
+              "label": {
+                "zh": "Low",
+                "en": "Low"
+              }
+            },
+            {
+              "value": "medium",
+              "label": {
+                "zh": "Medium",
+                "en": "Medium"
+              }
+            },
+            {
+              "value": "high",
+              "label": {
+                "zh": "High",
+                "en": "High"
+              }
+            }
+          ]
+        }
       ]
     }
   }

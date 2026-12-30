@@ -82,6 +82,88 @@ export function apply(ctx,config={}){
  ctx.on('loader/volatile-update',synchronizeTools)
  ctx.effect(()=>()=>{for(const dispose of registered)dispose();registered=[]},'memory: unregister public tools')
 
+ // dsh-go native surface: status panel and the three main toggles. The bridge
+ // only loads this branch when its `dshGo` service exists.
+ ctx.inject(['dshGo'],scoped=>{
+  async function saveNativeOption(key,value){
+   const entry=ctx.fiber?.entry,editor=ctx.get('configEditor')
+   if(!entry||!editor)throw memoryError('NO_CONFIG_EDITOR','configuration is not editable here')
+   const next=await validateSettings({...raw(),[key]:value})
+   await editor.edit(entry,()=>({...next,memoryConfigVersion:2}))
+   synchronizeTools()
+  }
+  const isEnglish=caps=>String(caps?.locale??'zh').toLowerCase().startsWith('en')
+  const localized=(caps,zh,en)=>isEnglish(caps)?en:zh
+  scoped.dshGo.settings({
+   data(scope,emit){
+    const send=()=>{const opts=options();emit({
+     memory_generate:{checked:opts.generateMemories},
+     memory_use:{checked:opts.useMemories},
+     memory_tools:{checked:opts.dedicatedTools},
+     stage2_effort:{value:opts.stage2ReasoningEffort},
+    })}
+    send()
+    const dispose=scoped.on('loader/volatile-update',send)
+    return ()=>{if(typeof dispose==='function')dispose()}
+   },
+  })
+  for(const [id,key] of [['memory_generate','generateMemories'],['memory_use','useMemories'],['memory_tools','dedicatedTools']]){
+   scoped.dshGo.on(id,async(scope,event)=>{
+    const value=typeof event?.value==='boolean'?event.value:!options()[key]
+    try{
+     await saveNativeOption(key,value)
+     try{scoped.dshGo.refresh('settings.items')}catch{}
+     return {toast:localized(event?.locale,value?'已开启':'已关闭',value?'Enabled':'Disabled')}
+    }catch(error){return {toast:localized(event?.locale,'保存失败','Save failed')}}
+   })
+  }
+  scoped.dshGo.on('stage2_effort',async(scope,event)=>{
+   const value=typeof event?.value==='string'?event.value:options().stage2ReasoningEffort
+   try{
+    await saveNativeOption('stage2ReasoningEffort',value)
+    try{scoped.dshGo.refresh('settings.items')}catch{}
+    return {toast:localized(event?.locale,'整合强度已保存','Stage 2 effort saved')}
+   }catch(error){return {toast:localized(event?.locale,'当前模型不支持这个强度','Unsupported by this model')}}
+  })
+  scoped.dshGo.panel('status',{
+   view(scope,caps){
+    const en=isEnglish(caps)
+    return {type:'stack',children:[
+     {type:'keyValue',items:[
+      [en?'Summary':'摘要',{$:'data.summary'}],
+      [en?'Sources':'来源会话',{$:'data.sources'}],
+      [en?'Enabled':'已启用',{$:'data.enabled'}],
+      [en?'Extracted':'抽取记录',{$:'data.stage1'}],
+      [en?'Running / failed':'运行 / 失败',{$:'data.jobs'}],
+     ]},
+     {type:'text',text:{$:'data.detail'},tone:'muted'},
+     {type:'actions',items:[{label:en?'Refresh':'刷新',action:'refresh'}]},
+    ]}
+   },
+   data(scope,emit,caps){
+    const send=()=>{
+     try{
+      const s=pipeline.status(),opts=options(),en=isEnglish(caps)
+      emit({
+       summary:s.summary_valid?(en?'Valid':'有效'):(en?'Missing or invalid':'缺失或无效'),
+       sources:String(s.sources.total),
+       enabled:String(s.sources.enabled),
+       stage1:String(s.stage1_count),
+       jobs:`${s.running} / ${s.failed_jobs}`,
+       detail:en
+        ?`Generate ${opts.generateMemories?'on':'off'} · Read ${opts.useMemories?'on':'off'} · Tools ${opts.dedicatedTools?'on':'off'}`
+        :`生成 ${opts.generateMemories?'开':'关'} · 读取 ${opts.useMemories?'开':'关'} · 工具 ${opts.dedicatedTools?'开':'关'}`,
+      })
+     }catch{emit({summary:'—',sources:'—',enabled:'—',stage1:'—',jobs:'—',detail:'—'})}
+    }
+    send()
+    const timer=setInterval(send,5000);timer.unref?.()
+    return ()=>clearInterval(timer)
+   },
+   actions:{refresh:()=>({refresh:true})},
+  })
+ })
+
  async function validateSettings(values,signal){
   if(!values||typeof values!=='object'||Array.isArray(values))throw memoryError('INVALID_CONFIG','values object required')
   const validated=normalizeOptions(values,{strict:true})

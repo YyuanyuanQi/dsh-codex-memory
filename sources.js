@@ -41,10 +41,17 @@ async function inventory(root,known){
  }
  return {directories,complete}
 }
-function localLocation(ctx,header){const target=ctx.sessionPersistence?.locate?.(header);return target?.kind==='jsonl'&&typeof target.path==='string'?resolve(target.path):null}
+// DSH 0.3 removed SessionPersistence.locate(header); stored-session snapshots carry the
+// resolved artifact location instead. Pending (never materialized) sessions have none.
+function snapshotLocation(snapshot){
+ const target=snapshot?.location
+ // Stored source snapshots keep the resolved string; persistence snapshots carry {kind,path}.
+ if(typeof target==='string')return resolve(target)
+ return target?.kind==='jsonl'&&typeof target.path==='string'?resolve(target.path):null
+}
 async function inspect(ctx,record,persisted,archived,parseFilename,signal){
  signal?.throwIfAborted()
- const header=record.header,id=header.id,location=localLocation(ctx,header)
+ const header=record.header,id=header.id,location=snapshotLocation(persisted)
  const physical=await selectedFile(location,parseFilename),stat=physical?await metadata(physical.path):null
  if(stat?.isSymbolicLink())throw Object.assign(new Error('session artifact is a symlink'),{code:'source_conflict'})
  if(persisted?.header&&!compatible(header,persisted.header))throw Object.assign(new Error('session headers disagree'),{code:'source_conflict'})
@@ -79,8 +86,11 @@ export async function syncSourceCatalog(ctx,store,{parseFilename,signal,warn}={}
   for(const old of store.listSources())headers.set(old.session_id,old.header??{id:old.session_id})
   for(const record of records)headers.set(record.header.id,record.header)
   let root
-  for(const [id,header]of headers){const path=localLocation(ctx,header);if(path){known.set(basename(dirname(path)),id);const candidate=dirname(dirname(dirname(path)));if(root&&root!==candidate)throw new Error('session backend roots disagree');root=candidate}}
-  if(!root){const path=localLocation(ctx,{id:'_memory_inventory_probe'});if(path)root=dirname(dirname(dirname(path)))}
+  // A materialized JSONL snapshot resolves to <root>/<project>/<session-id>/<file>. The
+  // backend root is derived from that path; pending snapshots deliberately have no location.
+  const located=[...persisted.entries(),...store.listSources().map(old=>[old.session_id,old.snapshot])]
+  for(const [id,snapshot]of located){const path=snapshotLocation(snapshot);if(!path)continue;known.set(basename(dirname(path)),id);const candidate=dirname(dirname(dirname(path)));if(root&&root!==candidate)throw new Error('session backend roots disagree');root=candidate}
+  for(const id of headers.keys())if(!known.has(id))known.set(id,id)
   const physical=await inventory(root,known),rows=[],seen=new Set()
   for(const record of records){
    signal?.throwIfAborted();const id=record.header.id;seen.add(id)

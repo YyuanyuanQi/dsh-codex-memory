@@ -14,7 +14,8 @@ async function fixture(t){
  let records=[{header,live:false,persisted:true}]
  // Cordis throws when an undeclared service is read as a property, so the fixture only
  // exposes injected services and reaches optional ones through ctx.get.
- const services={sessions:{get(){return undefined}},workspaceRegistry:{archivedSessionIds:new Set(['fork'])},sessionQuery:{listSessions:async()=>records},sessionPersistence:{locate(h){return {kind:'jsonl',path:join(logs,'project',h.id,'session.v4.jsonl')}},list:async()=>records.map(x=>({header:x.header,revision:'opaque:without-a-timestamp'})),stat:async()=>({header,revision:'opaque:without-a-timestamp'})}}
+ const snapshotFor=record=>({header:record.header,revision:'opaque:without-a-timestamp',location:{kind:'jsonl',path:join(logs,'project',record.header.id,'session.v4.jsonl')}})
+ const services={sessions:{get(){return undefined}},workspaceRegistry:{archivedSessionIds:new Set(['fork'])},sessionQuery:{listSessions:async()=>records},sessionPersistence:{list:async()=>records.map(snapshotFor),stat:async id=>{const record=records.find(x=>x.header.id===id);return record?snapshotFor(record):undefined}}}
  const injected=new Set(['sessions','sessionQuery','sessionPersistence'])
  const ctx=new Proxy({},{get(_target,property){if(property==='get')return name=>services[name];if(injected.has(property))return services[property];throw new Error(`cannot get property "${String(property)}" without inject`)}})
  return {root,logs,db,header,path,ctx,setRecords:r=>{records=r}}
