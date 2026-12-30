@@ -1,8 +1,27 @@
-# dsh-codex-memory
+# @yuanyuanqi/dsh-codex-memory
+
+**yuanyuanqi 维护的第三方分支**，基于 [rocco623/dsh-codex-memory](https://github.com/rocco623/dsh-codex-memory)。不是上游官方版本，与上游作者没有隶属关系。本分支保留原有 Apache-2.0 许可与署名，适配 DSH 0.3，并补充 dsh-go 原生状态面板与设置项。
+
+与上游 `dsh-codex-memory` **不能同时安装或启用**：两者使用相同的插件 ID、控制端点 `/dsh-codex-memory`、设置 id 与数据目录。切换前请先移除上游包；已有记忆数据沿用同一数据根，不会自动迁移或重写。
 
 Codex V2 记忆流水线的 DSH 适配实现，参考版本固定为 [c260087efe8cc6dcc0526e7018ae9e0e3fc134e3](https://github.com/openai/codex/tree/c260087efe8cc6dcc0526e7018ae9e0e3fc134e3)。只实现 V2，不提供 V1 或双写。
 
-要求 **DSH 0.3.0-rc.2、Node 24.22.3+ 和系统 Git**。同时提供 dsh-go 原生状态面板与设置项。已在本机 DSH 0.3.0-rc.2 宿主验证插件加载和来源目录核对，测试套件全部通过；尚未验证真机 dsh-go 原生界面点按和真实模型端到端抽取，不承诺所有输入上的逐字节等价。
+要求 **DSH 0.3.0-rc.2、Node 24.22.3+ 和系统 Git**。已在本机 DSH 0.3.0-rc.2 宿主验证插件加载、来源目录核对、真实阶段一抽取和摘要注入，测试套件通过；尚未验证阶段二整合重跑、真机 dsh-go 原生界面点按和其他安装环境，不承诺所有输入上的逐字节等价。
+
+## 安装
+
+```sh
+dsh plugin --profile web add @yuanyuanqi/dsh-codex-memory
+```
+
+安装后启用插件，再在 **设置 → 记忆** 配置。
+
+## 与上游的关系
+
+- 上游仓库：[rocco623/dsh-codex-memory](https://github.com/rocco623/dsh-codex-memory)
+- 本分支仓库：[YyuanyuanQi/dsh-codex-memory](https://github.com/YyuanyuanQi/dsh-codex-memory)
+- npm 包名不同（`@yuanyuanqi/dsh-codex-memory`），但内部插件 ID、`/dsh-codex-memory` 端点、客户端设置 id 和数据根相同，因此不能与上游包同时安装或启用。
+- 主要改动：经 `ctx.get` 读取可选的工作区注册表并忽略 worker 会话；适配 DSH 0.3 宿主 API；增加 dsh-go 原生状态面板与四个设置项；为窄屏压缩设置标签；补充 fork 元数据与说明。核心流水线与上游保持一致。
 
 ## 流水线
 
@@ -82,8 +101,15 @@ npm run verify:prompts
 npm pack --dry-run
 ```
 
+本分支已在当前主机验证：
+
+- `npm test`、`npm run check`、`npm run verify:prompts` 通过；
+- DSH 0.3.0-rc.2 真实宿主加载与来源目录核对；
+- 经真实模型跑通阶段一抽取与摘要注入；
+- dsh-go 清单结构检查（1 个面板、4 个设置项）。
+
 [selftest.mjs](./selftest.mjs) 只发现合成测试，不扫描真实 HOME 或原始会话。macOS 若存在目标桌面程序，会以 `ELECTRON_RUN_AS_NODE=1` 运行其纯 SDK/codec 测试，不启动 GUI；可用 `DSH_TEST_RUNTIME` 指定执行程序。普通 Node 环境缺少桌面模块时，目标宿主测试会明确 skip，不能据此声称宿主适配已验证。
 
 七份模板的固定 SHA-256 已独立核对上游 Git blob；[模板验证器](./verify-prompts.mjs) 不以当前副本作为唯一预期值。测试覆盖真实临时 SQLite、合成 Git 仓库、所有权/重置、证据预算、多帧 zstd、模型流组装、压缩恢复、公开工具和控制端点；不会调用真实模型。
 
-尚未覆盖：安装后的浏览器交互、真实 provider 请求、系统级多进程压力及大型记忆目录性能。本机无 Rust oracle runner；Git CLI Myers 与上游 similar 在全部歧义重复行上的 diff 字节一致性未证明。宿主没有 ChatGPT 专属 rate-limit 接口，不能执行该检查。
+尚未覆盖：阶段二整合的真实模型重跑、dsh-go 原生面板和设置项的真机点按、其他宿主版本上的安装交互、系统级多进程压力及大型记忆目录性能。本机无 Rust oracle runner；Git CLI Myers 与上游 similar 在全部歧义重复行上的 diff 字节一致性未证明。宿主没有 ChatGPT 专属 rate-limit 接口，不能执行该检查。

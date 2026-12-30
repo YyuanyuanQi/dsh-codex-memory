@@ -1,4 +1,4 @@
 - insert:
     - id: dsh-codex-memory
-      name: dsh-codex-memory
+      name: '@yuanyuanqi/dsh-codex-memory'
       config: {}

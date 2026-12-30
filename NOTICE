@@ -1,6 +1,15 @@
 dsh-codex-memory
 Copyright 2026 rocco623
 
+This package is a modified fork maintained by yuanyuanqi:
+https://github.com/YyuanyuanQi/dsh-codex-memory
+
+Changes made in 2026 by yuanyuanqi: DSH 0.3 adaptation, dsh-go native
+contributions, narrow-screen labels, and publication under the scoped npm
+package @yuanyuanqi/dsh-codex-memory.
+
+This fork is not affiliated with or endorsed by the original author.
+
 This product includes ports of memory implementations and prompt templates
 from OpenAI Codex (https://github.com/openai/codex), Copyright OpenAI,
 licensed under the Apache License, Version 2.0.
