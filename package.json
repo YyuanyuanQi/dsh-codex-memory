@@ -81,8 +81,8 @@
   "dshGo": {
     "v": 1,
     "title": {
-      "zh": "跨会话记忆",
-      "en": "Session memory"
+      "zh": "记忆V2",
+      "en": "Memory V2"
     },
     "icon": "archive",
     "contributes": {
@@ -105,13 +105,14 @@
           "id": "memory_generate",
           "group": "plugins",
           "kind": "toggle",
+          "icon": "sparkle",
           "label": {
-            "zh": "生成记忆",
-            "en": "Generate memory"
+            "zh": "生成",
+            "en": "Generate"
           },
           "subtitle": {
-            "zh": "仅影响新会话",
-            "en": "New sessions only"
+            "zh": "仅新会话",
+            "en": "New sessions"
           },
           "defaultValue": true
         },
@@ -119,13 +120,14 @@
           "id": "memory_use",
           "group": "plugins",
           "kind": "toggle",
+          "icon": "book",
           "label": {
-            "zh": "使用记忆",
-            "en": "Use memory"
+            "zh": "读取",
+            "en": "Read"
           },
           "subtitle": {
-            "zh": "向会话注入记忆摘要",
-            "en": "Inject the memory summary"
+            "zh": "注入摘要",
+            "en": "Inject summary"
           },
           "defaultValue": true
         },
@@ -133,13 +135,14 @@
           "id": "memory_tools",
           "group": "plugins",
           "kind": "toggle",
+          "icon": "tool",
           "label": {
-            "zh": "记忆工具",
-            "en": "Memory tools"
+            "zh": "工具",
+            "en": "Tools"
           },
           "subtitle": {
-            "zh": "向普通会话开放专用工具",
-            "en": "Expose dedicated tools"
+            "zh": "专用工具",
+            "en": "Dedicated tools"
           },
           "defaultValue": false
         },
@@ -147,13 +150,14 @@
           "id": "stage2_effort",
           "group": "plugins",
           "kind": "select",
+          "icon": "settings",
           "label": {
-            "zh": "整合强度",
-            "en": "Stage 2 effort"
+            "zh": "强度",
+            "en": "Effort"
           },
           "subtitle": {
-            "zh": "Codex 默认 Medium",
-            "en": "Codex uses Medium"
+            "zh": "默认 Medium",
+            "en": "Default Medium"
           },
           "defaultValue": "codex",
           "options": [
