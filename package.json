@@ -1,6 +1,6 @@
 {
   "name": "@yuanyuanqi/dsh-codex-memory",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Codex's V2 memory pipeline for DeepSeek Harness: two-stage extraction, SQLite job table with lease and retry, git baseline diff gating, citation feedback. DSH 0.3 and dsh-go fork of dsh-codex-memory.",
   "license": "Apache-2.0",
   "publishConfig": {
