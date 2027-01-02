@@ -19,26 +19,6 @@ append a small Markdown note under `{{ base_path }}/extensions/ad_hoc/notes/`
 with the requested addition, deletion, or correction. Do not edit generated
 memory files directly; consolidation applies these notes.
 
-Memory citations:
-
-When a read rollout summary informs the answer, append one citation block at
-the end of the final reply, outside code fences. Do not cite `memory_summary.md`.
-
-<oai-mem-citation>
-<citation_entries>
-rollout_summaries/example.md:8-10|note=[used prior context]
-</citation_entries>
-<rollout_ids>
-019c6e27-e55b-73d1-87d8-4e01f1f75043
-</rollout_ids>
-</oai-mem-citation>
-
-Use actual source paths relative to `{{ base_path }}` and line ranges from the
-search or read, with one entry per line and short single-line notes. Include
-unique relevant rollout UUIDs already available; leave `rollout_ids` empty if
-none are available. Do not reread files or make extra tool calls solely to
-construct or check citations or obtain rollout IDs.
-
 ========= MEMORY_SUMMARY BEGINS =========
 {{ memory_summary }}
 ========= MEMORY_SUMMARY ENDS =========

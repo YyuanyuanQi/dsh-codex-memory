@@ -21,7 +21,8 @@ const hashes = {
  'memories/stage_one_system_v2.md':'334c0d51a2c63bd317dac074155fb3ecf0a56af8b00657736bab9c74222372b4',
  'memories/stage_one_input_v2.md':'8fd4bb25fe6bd746b2d46ad841ac3a195d220c3da0cb9230615e2347c6ef853e',
  'memories/consolidation_v2.md':'7334fdb4aa5d958bcff54568a375d0b0145c19a611a1a22faa6bf251a46a5f0e',
- 'memories/read_path_v2.md':'2f81fa2e89f341a1b7b3cf11ee7b855087c4ab84ddad920980475465ef28ff27',
+ // fork-local: the memory citation block is removed from the read path
+ 'memories/read_path_v2.md':'db70d44dcfd77bc760a27097e485b9b0ac811a9e553990bd0ed611877d890e9d',
  'extensions/ad_hoc/instructions.md':'d36a36083d92f9d44efbd95e0e4b6e81d7d149e812f2bca2009b6dd4b8aa93e7',
  'compact/prompt.md':'ab0c334d4faca17e3afbb9b16967c1b2fdcc7242a9a0880af57949fa236d6d07',
  'compact/summary_prefix.md':'e9b088e794a6bb9082ac053fcc760bd818d7e720ee4bcdc72c6e480de7b7cb0e',
@@ -63,7 +64,7 @@ assert.ok(readPath.startsWith('## Memory'), 'read path starts with the Memory he
 assert.ok(!NO_PLACEHOLDER.test(readPath), 'read path left a placeholder')
 assert.match(readPath, /SUMMARY_BODY/)
 assert.match(readPath, /MEMORY_SUMMARY ENDS/)
-assert.match(readPath, /<oai-mem-citation>/, 'read path carries the citation protocol')
+assert.ok(!readPath.includes('oai-mem-citation'), 'read path omits the citation protocol')
 assert.ok(!readPath.includes('MEMORY.md'), 'v2 read path must not mention MEMORY.md')
 
 assert.equal(buildReadPathInstructions({ basePath: '/r', memorySummary: '   ' }), null)
